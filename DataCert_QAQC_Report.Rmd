@@ -811,10 +811,25 @@ LPI8 <- function(Unit){
 ```
 
 ```{r}
-LPI9_caption = "**LPI 9. Species Not in Main Plant Table** \n \n In this query, we look for species recorded in the vegetation cover data (VegCodes) that do not have a matching species in mtbl_Plants. This table displays a list of unmatched veg codes, by plot. In some cases, these are substrates that are missing from mtbl_Substrates and in other cases these are lingering unknowns. Unknowns that cannot be identified will be updated to a lifeform category for analysis and publication."
+LPI9_caption <- "**LPI 9. Incorrect Top Hit Height** \n \n In this query, we look for sample points with a height of 0 that have a top hit that is anything besides NP."
 
 LPI9 <- function(Unit){
   cat(LPI9_caption)
+  
+  datatable(lpi %>% 
+    dplyr::select(Unit_Code,Year,Loc_Name,Tape_m,Height_m,Height_m_Flag,Rank,VegCode,
+                  VegCode_Flag) %>%
+    subset(Unit_Code == Unit & Height_m == 0 & Rank == 1) %>%
+    filter(!(VegCode == "NP")) %>%
+    dplyr::select(-Rank))
+}
+```
+
+```{r}
+LPI10_caption = "**LPI 10. Species Not in Main Plant Table** \n \n In this query, we look for species recorded in the vegetation cover data (VegCodes) that do not have a matching species in mtbl_Plants. This table displays a list of unmatched veg codes, by plot. In some cases, these are substrates that are missing from mtbl_Substrates and in other cases these are lingering unknowns. Unknowns that cannot be identified will be updated to a lifeform category for analysis and publication."
+
+LPI10 <- function(Unit){
+  cat(LPI10_caption)
   
   datatable(lpi %>%
   subset(Unit_Code == Unit & VegSub == "Vegetation") %>%
@@ -828,20 +843,21 @@ LPI9 <- function(Unit){
 ```
 
 ```{r}
-LPI10_caption <- "**LPI 10. Over a Meter Tall** \n \n The query returns all sampling points with a top height greater than 1m."
+LPI11_caption <- "**LPI 11. Over a Meter Tall** \n \n The query returns all sampling points with a top height greater than 1m."
 
-LPI10 <- function(Unit){
-  cat(LPI10_caption)
+LPI11 <- function(Unit){
+  cat(LPI11_caption)
   
   datatable(lpi %>% 
-    dplyr::select(Unit_Code,Year,Loc_Name,Tape_m,Height_m,Height_m_Flag,Rank,VegCode,VegCode_Flag) %>%
+    dplyr::select(Unit_Code,Year,Loc_Name,Tape_m,Height_m,Height_m_Flag,Rank,VegCode,
+                  VegCode_Flag) %>%
     subset(Unit_Code == Unit & Height_m > 1 & Rank == 1) %>%
     dplyr::select(-Rank))
 }
 ```
 
 ```{r}
-# convert all synonyms to their accepted name, according to mtbl_Plants
+# convert all synonyms to their reporting name, according to mtbl_Plants
 lpi4 <- left_join(lpi, mtbl_Plants %>% dplyr::select(Veg_Code, Reporting_Code), by = c("VegCode" = "Veg_Code")) %>%
   mutate(Reporting_Code = ifelse(VegCode == "NP", "NP", Reporting_Code)) %>%
   mutate(Reporting_Code = ifelse(VegSub == "Substrate", VegCode, Reporting_Code)) %>%
@@ -1497,7 +1513,7 @@ divided_quads2 <- left_join(divided_quads, mtbl_Plants %>% dplyr::select(Veg_Cod
 unit_table=read.csv(paste0(dbExports,"/xref_Plants_Units.csv",sep=""),header=TRUE, sep = ",", quote = "\"'")
 
 new_title1 = "NS 1. New to Park \n \n"
-NS1_caption = "This table shows the list of species new to the park found within the most recent year of sampling. New to park is defined as not included in the xref table for the park in which they were observed. "
+NS1_caption = "This table shows the list of species new to the park found within the end year of this analysis New to park is defined as not included in the xref table for the park in which they were observed. "
 new_title2 = "NS 2. New to Park by Plot \n \n"
 NS2_caption = "This table shows the list of plots in which the species new to park were recorded."
 
@@ -1573,166 +1589,166 @@ current_yr_quad = filter(circ_quads, Unit_Code == Unit & Year == end_year) %>%
     width = "100%", 
     options = list(scrollX = TRUE),
     filter = list(position = c('top'), clear = FALSE)),
-   tags$p(tags$b(new_title2)),
-    tags$p(NS2_caption),
-    datatable(new_plot,
-    width = "100%", 
-    options = list(scrollX = TRUE),
-    filter = list(position = c('top'), clear = FALSE))
+   # tags$p(tags$b(new_title2)),
+   #  tags$p(NS2_caption),
+   #  datatable(new_plot,
+   #  width = "100%", 
+   #  options = list(scrollX = TRUE),
+   #  filter = list(position = c('top'), clear = FALSE))
   )
  }
 ```
 
 ```{r}
-# New to protocol to park (based on grasslands raw data instead of xref table)
-new_title3 = "NS 3. New to Protocol \n \n"
-
-NS3_caption = "This table shows the list of species new to the protocol found within the most recent year of sampling. New to protocol is defined as the first time these species have been recorded at any Grassland plot within the park (excluding shrub count)."
-
-new_title4 = "NS 4. New to Protocol by Plot \n \n"
-
-NS4_caption = "This table shows the list of plots in which the species new to protocol were recorded."
-
-allyears <- as.numeric(end_year)-1 #store a variable as the second highest year
-
-NS3 <- function(Unit){
-  
-  current_yr_lpi = filter(lpi4,Unit_Code==Unit & Year == end_year)
-
-  # Get data frames for all years of data
- # Get raw grasslands data for all years
- AllYears <- tbl_Locations %>% 
-  dplyr::select(Location_ID, Unit_Code, Loc_Name, Std_Loc_Name) %>%
-  left_join(tbl_Events %>% dplyr::select(Location_ID, Event_ID, Start_Date, Event_Activity, Certified,Data_Ownership), by = "Location_ID") %>%
-  filter(Data_Ownership == "SOPN") %>%
-  mutate(Start_Date = as.Date(Start_Date, format="%m/%d/%Y"),
-         Year= lubridate::year(Start_Date)) %>%
- filter(Unit_Code == Unit) %>%
-  filter(Year <= (allyears)) # all years but the most recent year
- 
-# LPI data
-lpi_allyears <- AllYears %>%
-  dplyr::select(Location_ID, Event_ID, Unit_Code, Loc_Name, Std_Loc_Name, Start_Date, Year) %>%
-  left_join(., tbl_Point_Line_Measure, by = "Event_ID") %>%
-  left_join(., tbl_Point_Line_Veg %>% dplyr::select(-Notes), by = "Point_Line_ID") %>%
-  dplyr::select(-Location_ID, -Event_ID, -Point_Line_ID, -Point_Veg_ID) %>%
-  arrange(Unit_Code, Loc_Name, Start_Date, Tape_m, Rank) %>%
-  drop_na(Tape_m) %>%
-  left_join(mtbl_Plants %>% dplyr::select(Veg_Code, Reporting_Code), by = c("VegCode" = "Veg_Code")) %>%
-  filter(Unit_Code == Unit)
- 
-# generate a list of all species and add 'recorded' column to indicate whether data is present 
-lpi_spp <- data.frame(Reporting_Code = unique(lpi_allyears$Reporting_Code),
-                      recorded = "recorded") 
-
-# join to current year data and filter all new data (that hasn't been recorded previously)
-df <- left_join(current_yr_lpi, lpi_spp, by = "Reporting_Code")
-new_lpi = filter(df, is.na(recorded)) %>%
-  filter(VegSub == "Vegetation") %>%
-  filter(!(Reporting_Code %in% c("NP", "AF", "PF", "AG", "PG", "MD", "SNAG"))) 
-
-# add in scientific name and accepted codes
-protocol_lpi <- new_lpi %>%
-  select(Unit_Code,Year,Reporting_Code) %>%
-    left_join(., mtbl_Plants %>% dplyr::select("Veg_Code","Common_Name","Scientific_Name"), 
-            by = c("Reporting_Code" = "Veg_Code")) %>%
-  unique()
-
-# indicates which plots the new species were found
-protocol_plot_lpi <- new_lpi %>%
-    select(Unit_Code,Loc_Name,Std_Loc_Name,Year,Reporting_Code) %>%
-    left_join(., mtbl_Plants %>% dplyr::select("Veg_Code","Common_Name","Scientific_Name"), 
-            by = c("Reporting_Code" = "Veg_Code")) %>%
-  unique()
-
-# RA data
-circ_allyears <- AllYears %>%
-  dplyr::select(Location_ID, Event_ID, Unit_Code, Loc_Name, Std_Loc_Name, Start_Date, Year) %>%
-  left_join(., tbl_Rapid_Point, by = "Event_ID") %>%
-  dplyr::select(-Location_ID, -Event_ID, -Rapid_Point_ID) %>%
-  arrange(Unit_Code, Loc_Name, Start_Date, Quad_Number) %>%
-  filter(!is.na(Species_Code)) %>%
-  left_join(mtbl_Plants %>% dplyr::select(Veg_Code, Reporting_Code), by = c("Species_Code" = "Veg_Code")) %>%
-  filter(Unit_Code == Unit)
-
-divided_allyears <- AllYears %>%
-  dplyr::select(Location_ID, Event_ID, Unit_Code, Loc_Name, Std_Loc_Name, Start_Date, Year) %>%
-  left_join(., tbl_Divided_Quad, by = "Event_ID") %>%
-  filter(Nest_Type=="Vegetation") %>%
-  dplyr::select(-Location_ID, -Event_ID, -Div_Quad_ID) %>%
-  arrange(Unit_Code, Loc_Name, Start_Date, Tape_m) %>%
-  filter(!is.na(Veg_Code)) %>%
-  left_join(mtbl_Plants %>% dplyr::select(Veg_Code, Reporting_Code), by = c("Veg_Code" = "Veg_Code")) %>%
-  filter(Unit_Code == Unit)
-
-# generates a data frame of all recorded species in either quadrat protocol
-# adds a recorded column to indicate that it has been found previously
-circ_spp <- data.frame(Reporting_Code = as.character(unique(circ_allyears$Reporting_Code)))
-divided_spp <- data.frame(Reporting_Code = as.character(unique(divided_allyears$Reporting_Code)))
-quads_spp <- rbind(circ_spp, divided_spp) %>%
-  unique() %>%
-  mutate(recorded = "recorded")
-
-# isolates current year data
-quad <- filter(circ_quads, Unit_Code == Unit & Year == end_year) %>%
-  mutate(Reporting_Code = as.character(Reporting_Code))
-
+# # New to protocol to park (based on grasslands raw data instead of xref table)
+# new_title3 = "NS 3. New to Protocol \n \n"
+# 
+# NS3_caption = "This table shows the list of species new to the protocol found within the end year of this analysis. New to protocol is defined as the first time these species have been recorded at any Grassland plot within the park (excluding shrub count)."
+# 
+# new_title4 = "NS 4. New to Protocol by Plot \n \n"
+# 
+# NS4_caption = "This table shows the list of plots in which the species new to protocol were recorded."
+# 
+ allyears <- as.numeric(end_year)-1 #store a variable as the second highest year
+# 
+# NS3 <- function(Unit){
+#   
+#   current_yr_lpi = filter(lpi4,Unit_Code==Unit & Year == end_year)
+# 
+#   # Get data frames for all years of data
+#  # Get raw grasslands data for all years
+#  AllYears <- tbl_Locations %>% 
+#   dplyr::select(Location_ID, Unit_Code, Loc_Name, Std_Loc_Name) %>%
+#   left_join(tbl_Events %>% dplyr::select(Location_ID, Event_ID, Start_Date, Event_Activity, Certified,Data_Ownership), by = "Location_ID") %>%
+#   filter(Data_Ownership == "SOPN") %>%
+#   mutate(Start_Date = as.Date(Start_Date, format="%m/%d/%Y"),
+#          Year= lubridate::year(Start_Date)) %>%
+#  filter(Unit_Code == Unit) %>%
+#   filter(Year <= (allyears)) # all years but the most recent year
+#  
+# # LPI data
+# lpi_allyears <- AllYears %>%
+#   dplyr::select(Location_ID, Event_ID, Unit_Code, Loc_Name, Std_Loc_Name, Start_Date, Year) %>%
+#   left_join(., tbl_Point_Line_Measure, by = "Event_ID") %>%
+#   left_join(., tbl_Point_Line_Veg %>% dplyr::select(-Notes), by = "Point_Line_ID") %>%
+#   dplyr::select(-Location_ID, -Event_ID, -Point_Line_ID, -Point_Veg_ID) %>%
+#   arrange(Unit_Code, Loc_Name, Start_Date, Tape_m, Rank) %>%
+#   drop_na(Tape_m) %>%
+#   left_join(mtbl_Plants %>% dplyr::select(Veg_Code, Reporting_Code), by = c("VegCode" = "Veg_Code")) %>%
+#   filter(Unit_Code == Unit)
+#  
+# # generate a list of all species and add 'recorded' column to indicate whether data is present 
+# lpi_spp <- data.frame(Reporting_Code = unique(lpi_allyears$Reporting_Code),
+#                       recorded = "recorded") 
+# 
+# # join to current year data and filter all new data (that hasn't been recorded previously)
+# df <- left_join(current_yr_lpi, lpi_spp, by = "Reporting_Code")
+# new_lpi = filter(df, is.na(recorded)) %>%
+#   filter(VegSub == "Vegetation") %>%
+#   filter(!(Reporting_Code %in% c("NP", "AF", "PF", "AG", "PG", "MD", "SNAG"))) 
+# 
+# # add in scientific name and accepted codes
+# protocol_lpi <- new_lpi %>%
+#   select(Unit_Code,Year,Reporting_Code) %>%
+#     left_join(., mtbl_Plants %>% dplyr::select("Veg_Code","Common_Name","Scientific_Name"), 
+#             by = c("Reporting_Code" = "Veg_Code")) %>%
+#   unique()
+# 
+# # indicates which plots the new species were found
+# protocol_plot_lpi <- new_lpi %>%
+#     select(Unit_Code,Loc_Name,Std_Loc_Name,Year,Reporting_Code) %>%
+#     left_join(., mtbl_Plants %>% dplyr::select("Veg_Code","Common_Name","Scientific_Name"), 
+#             by = c("Reporting_Code" = "Veg_Code")) %>%
+#   unique()
+# 
+# # RA data
+# circ_allyears <- AllYears %>%
+#   dplyr::select(Location_ID, Event_ID, Unit_Code, Loc_Name, Std_Loc_Name, Start_Date, Year) %>%
+#   left_join(., tbl_Rapid_Point, by = "Event_ID") %>%
+#   dplyr::select(-Location_ID, -Event_ID, -Rapid_Point_ID) %>%
+#   arrange(Unit_Code, Loc_Name, Start_Date, Quad_Number) %>%
+#   filter(!is.na(Species_Code)) %>%
+#   left_join(mtbl_Plants %>% dplyr::select(Veg_Code, Reporting_Code), by = c("Species_Code" = "Veg_Code")) %>%
+#   filter(Unit_Code == Unit)
+# 
+# divided_allyears <- AllYears %>%
+#   dplyr::select(Location_ID, Event_ID, Unit_Code, Loc_Name, Std_Loc_Name, Start_Date, Year) %>%
+#   left_join(., tbl_Divided_Quad, by = "Event_ID") %>%
+#   filter(Nest_Type=="Vegetation") %>%
+#   dplyr::select(-Location_ID, -Event_ID, -Div_Quad_ID) %>%
+#   arrange(Unit_Code, Loc_Name, Start_Date, Tape_m) %>%
+#   filter(!is.na(Veg_Code)) %>%
+#   left_join(mtbl_Plants %>% dplyr::select(Veg_Code, Reporting_Code), by = c("Veg_Code" = "Veg_Code")) %>%
+#   filter(Unit_Code == Unit)
+# 
 # # generates a data frame of all recorded species in either quadrat protocol
 # # adds a recorded column to indicate that it has been found previously
-# circ_spp <- data.frame(Reporting_Code = unique(circ_allyears$Reporting_Code)) 
-# divided_spp <- data.frame(Reporting_Code = unique(divided_allyears$Reporting_Code)) 
-# quads_spp <- rbind(circ_spp,divided_spp) %>%
-#   unique %>%
+# circ_spp <- data.frame(Reporting_Code = as.character(unique(circ_allyears$Reporting_Code)))
+# divided_spp <- data.frame(Reporting_Code = as.character(unique(divided_allyears$Reporting_Code)))
+# quads_spp <- rbind(circ_spp, divided_spp) %>%
+#   unique() %>%
 #   mutate(recorded = "recorded")
 # 
 # # isolates current year data
-# quad <- filter(circ_quads, Unit_Code == Unit & Year == end_year)
-
-# isolates new species (recorded is NA so it hasn't been previously recorded)
-df <- left_join(quad, quads_spp, by = "Reporting_Code")
-new_quad = filter(df, is.na(recorded)) %>%
-  filter(!(Reporting_Code %in% c("NP", "AF", "PF", "AG", "PG", "MD", "SNAG"))) 
-
-# Quad New to Protocol (based on raw data)
-protocol_quad <- new_quad %>%
-    select(Unit_Code,Year,Reporting_Code) %>%
-    left_join(., mtbl_Plants %>% dplyr::select("Veg_Code","Common_Name","Scientific_Name"), 
-            by = c("Reporting_Code" = "Veg_Code")) %>%
-  unique()
-
-# Quad New to Protocol by Plot (based on raw data)
-protocol_plot_quad <- new_quad %>%
-    select(Unit_Code,Loc_Name,Std_Loc_Name,Year,Reporting_Code) %>%
-    left_join(., mtbl_Plants %>% dplyr::select("Veg_Code","Common_Name","Scientific_Name"), 
-            by = c("Reporting_Code" = "Veg_Code")) %>%
-  unique()
-
-# joins lpi & quad data
-  protocol_new <- rbind(protocol_lpi,protocol_quad) %>%
-    unique()
-  
-  protocol_plot_new <- rbind(protocol_plot_lpi,protocol_plot_quad) %>%
-    unique()
-
- htmltools::tagList(
-   tags$p(tags$b(new_title3)),
-    tags$p(NS3_caption),
-    datatable(protocol_new,
-    width = "100%", 
-    options = list(scrollX = TRUE),
-    filter = list(position = c('top'), clear = FALSE)),
-   tags$p(tags$b(new_title4)),
-    tags$p(NS4_caption),
-    datatable(protocol_plot_new,
-    width = "100%", 
-    options = list(scrollX = TRUE),
-    filter = list(position = c('top'), clear = FALSE))
-  )
-}
+# quad <- filter(circ_quads, Unit_Code == Unit & Year == end_year) %>%
+#   mutate(Reporting_Code = as.character(Reporting_Code))
+# 
+# # # generates a data frame of all recorded species in either quadrat protocol
+# # # adds a recorded column to indicate that it has been found previously
+# # circ_spp <- data.frame(Reporting_Code = unique(circ_allyears$Reporting_Code)) 
+# # divided_spp <- data.frame(Reporting_Code = unique(divided_allyears$Reporting_Code)) 
+# # quads_spp <- rbind(circ_spp,divided_spp) %>%
+# #   unique %>%
+# #   mutate(recorded = "recorded")
+# # 
+# # # isolates current year data
+# # quad <- filter(circ_quads, Unit_Code == Unit & Year == end_year)
+# 
+# # isolates new species (recorded is NA so it hasn't been previously recorded)
+# df <- left_join(quad, quads_spp, by = "Reporting_Code")
+# new_quad = filter(df, is.na(recorded)) %>%
+#   filter(!(Reporting_Code %in% c("NP", "AF", "PF", "AG", "PG", "MD", "SNAG"))) 
+# 
+# # Quad New to Protocol (based on raw data)
+# protocol_quad <- new_quad %>%
+#     select(Unit_Code,Year,Reporting_Code) %>%
+#     left_join(., mtbl_Plants %>% dplyr::select("Veg_Code","Common_Name","Scientific_Name"), 
+#             by = c("Reporting_Code" = "Veg_Code")) %>%
+#   unique()
+# 
+# # Quad New to Protocol by Plot (based on raw data)
+# protocol_plot_quad <- new_quad %>%
+#     select(Unit_Code,Loc_Name,Std_Loc_Name,Year,Reporting_Code) %>%
+#     left_join(., mtbl_Plants %>% dplyr::select("Veg_Code","Common_Name","Scientific_Name"), 
+#             by = c("Reporting_Code" = "Veg_Code")) %>%
+#   unique()
+# 
+# # joins lpi & quad data
+#   protocol_new <- rbind(protocol_lpi,protocol_quad) %>%
+#     unique()
+#   
+#   protocol_plot_new <- rbind(protocol_plot_lpi,protocol_plot_quad) %>%
+#     unique()
+# 
+#  htmltools::tagList(
+#    tags$p(tags$b(new_title3)),
+#     tags$p(NS3_caption),
+#     datatable(protocol_new,
+#     width = "100%", 
+#     options = list(scrollX = TRUE),
+#     filter = list(position = c('top'), clear = FALSE)),
+#    tags$p(tags$b(new_title4)),
+#     tags$p(NS4_caption),
+#     datatable(protocol_plot_new,
+#     width = "100%",
+#     options = list(scrollX = TRUE),
+#     filter = list(position = c('top'), clear = FALSE))
+#   )
+# }
 ```
 
 ```{r}
-NS5_caption <- "**NS 5. New to Plot** \n \n This table shows the list of species new to each plot found within the most recent year of sampling. New to plot is defined as the first time these species have been recorded at the specific Grassland plot within the park."
+NS5_caption <- "**NS 5. New to Plot** \n \n This table shows the list of species new to each plot found within the end year of this analysis. New to plot is defined as the first time these species have been recorded at the specific Grassland plot within the park."
 
 NS5 <- function(Unit){
 
@@ -2045,6 +2061,7 @@ LPI7("BEOL")
 LPI8("BEOL")
 LPI9("BEOL")
 LPI10("BEOL")
+LPI11("BEOL")
 ```
 
 ```{r,eval=eval_lpi && eval_CAVO,message=FALSE, warning=FALSE,results='asis'}
@@ -2058,6 +2075,7 @@ LPI7("CAVO")
 LPI8("CAVO")
 LPI9("CAVO")
 LPI10("CAVO")
+LPI11("CAVO")
 ```
 
 ```{r,eval=eval_lpi && eval_CHIC,message=FALSE, warning=FALSE,results='asis'}
@@ -2071,6 +2089,7 @@ LPI7("CHIC")
 LPI8("CHIC")
 LPI9("CHIC")
 LPI10("CHIC")
+LPI11("CHIC")
 ```
 
 ```{r,eval=eval_lpi && eval_FOLS,message=FALSE, warning=FALSE,results='asis'}
@@ -2084,6 +2103,7 @@ LPI7("FOLS")
 LPI8("FOLS")
 LPI9("FOLS")
 LPI10("FOLS")
+LPI11("FOLS")
 ```
 
 ```{r,eval=eval_lpi && eval_FOUN,message=FALSE, warning=FALSE,results='asis'}
@@ -2097,6 +2117,7 @@ LPI7("FOUN")
 LPI8("FOUN")
 LPI9("FOUN")
 LPI10("FOUN")
+LPI11("FOUN")
 ```
 
 ```{r,eval=eval_lpi && eval_LAMR,message=FALSE, warning=FALSE,results='asis'}
@@ -2110,6 +2131,7 @@ LPI7("LAMR")
 LPI8("LAMR")
 LPI9("LAMR")
 LPI10("LAMR")
+LPI11("LAMR")
 ```
 
 ```{r,eval=eval_lpi && eval_LYJO,message=FALSE, warning=FALSE,results='asis'}
@@ -2123,6 +2145,7 @@ LPI7("LYJO")
 LPI8("LYJO")
 LPI9("LYJO")
 LPI10("LYJO")
+LPI11("LYJO")
 ```
 
 ```{r,eval=eval_lpi && eval_PECO,message=FALSE, warning=FALSE,results='asis'}
@@ -2136,6 +2159,7 @@ LPI7("PECO")
 LPI8("PECO")
 LPI9("PECO")
 LPI10("PECO")
+LPI11("PECO")
 ```
 
 ```{r,eval=eval_lpi && eval_SAND,message=FALSE, warning=FALSE,results='asis'}
@@ -2149,6 +2173,7 @@ LPI7("SAND")
 LPI8("SAND")
 LPI9("SAND")
 LPI10("SAND")
+LPI11("SAND")
 ```
 
 ```{r,eval=eval_lpi && eval_WABA,message=FALSE, warning=FALSE,results='asis'}
@@ -2162,6 +2187,7 @@ LPI7("WABA")
 LPI8("WABA")
 LPI9("WABA")
 LPI10("WABA")
+LPI11("WABA")
 ```
 
 ```{r,eval=eval_trees,message=FALSE, warning=FALSE,results='asis'}
@@ -2505,70 +2531,70 @@ cat("## New Species {.tabset}\n\n")
 ```{r,eval=eval_new_species && eval_BEOL,message=FALSE, warning=FALSE,results='asis'}
 cat("### BEOL\n\n")
 NS1("BEOL")
-NS3("BEOL")
+#NS3("BEOL")
 NS5("BEOL")
 ```
 
 ```{r,eval=eval_new_species && eval_CAVO,message=FALSE, warning=FALSE,results='asis'}
 cat("### CAVO\n\n")
 NS1("CAVO")
-NS3("CAVO")
+#NS3("CAVO")
 NS5("CAVO")
 ```
 
 ```{r,eval=eval_new_species && eval_CHIC,message=FALSE, warning=FALSE,results='asis'}
 cat("### CHIC\n\n")
 NS1("CHIC")
-NS3("CHIC")
+#NS3("CHIC")
 NS5("CHIC")
 ```
 
 ```{r,eval=eval_new_species && eval_FOLS,message=FALSE, warning=FALSE,results='asis'}
 cat("### FOLS\n\n")
 NS1("FOLS")
-NS3("FOLS")
+#NS3("FOLS")
 NS5("FOLS")
 ```
 
 ```{r,eval=eval_new_species && eval_FOUN,message=FALSE, warning=FALSE,results='asis'}
 cat("### FOUN\n\n")
 NS1("FOUN")
-NS3("FOUN")
+#NS3("FOUN")
 NS5("FOUN")
 ```
 
 ```{r,eval=eval_new_species && eval_LAMR,message=FALSE, warning=FALSE,results='asis'}
 cat("### LAMR\n\n")
 NS1("LAMR")
-NS3("LAMR")
+#NS3("LAMR")
 NS5("LAMR")
 ```
 
 ```{r,eval=eval_new_species && eval_LYJO,message=FALSE, warning=FALSE,results='asis'}
 cat("### LYJO\n\n")
 NS1("LYJO")
-NS3("LYJO")
+#NS3("LYJO")
 NS5("LYJO")
 ```
 
 ```{r,eval=eval_new_species && eval_PECO,message=FALSE, warning=FALSE,results='asis'}
 cat("### PECO\n\n")
 NS1("PECO")
-NS3("PECO")
+#NS3("PECO")
 NS5("PECO")
 ```
 
 ```{r,eval=eval_new_species && eval_SAND,message=FALSE, warning=FALSE,results='asis'}
 cat("### SAND\n\n")
 NS1("SAND")
-NS3("SAND")
+#NS3("SAND")
 NS5("SAND")
 ```
 
 ```{r,eval=eval_new_species && eval_WABA,message=FALSE, warning=FALSE,results='asis'}
 cat("### WABA\n\n")
 NS1("WABA")
-NS3("WABA")
+#NS3("WABA")
 NS5("WABA")
 ```
 
